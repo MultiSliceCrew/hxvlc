@@ -14,28 +14,50 @@ import openfl.display.BitmapData;
  * ```haxe
  * final video:FlxVideoSprite = new FlxVideoSprite(0, 0);
  * video.antialiasing = true;
- * video.bitmap.onVideoFormatSetup.add(function():Void
- * {
- * 	if (video.bitmap != null && video.bitmap.bitmapData != null)
- * 	{
- * 		final scale:Float = Math.min(FlxG.width / video.bitmap.bitmapData.width, FlxG.height / video.bitmap.bitmapData.height);
- * 
- * 		video.setGraphicSize(video.bitmap.bitmapData.width * scale, video.bitmap.bitmapData.height * scale);
- * 		video.updateHitbox();
- * 		video.screenCenter();
- * 	}
- * });
- * video.bitmap.onEndReached.add(video.destroy);
+ * video.fitMode = FIT;
+ * video.destroyOnEnd = true;
  * add(video);
- * 
- * if (video.load('assets/videos/video.mp4'))
- * 	FlxTimer.wait(0.001, () -> video.play());
+ *
+ * video.loadAndPlay('assets/videos/video.mp4');
  * ```
  */
 class FlxVideoSprite extends FlxSprite
 {
 	/** The video bitmap object. */
 	public var bitmap:Null<FlxInternalVideo>;
+
+	/** How the video is scaled when its size is known and when the game is resized. */
+	public var fitMode(default, set):FlxVideoFitMode = NONE;
+
+	/** Centers the sprite on the screen whenever `fitMode` resizes it. */
+	public var autoCenter:Bool = true;
+
+	/** Destroys the sprite when the video ends. */
+	public var destroyOnEnd:Bool = false;
+
+	/** Volume multiplier on top of the game volume. */
+	public var volume(get, set):Float;
+
+	/** Current time in milliseconds. */
+	public var time(get, set):Float;
+
+	/** Video length in milliseconds. */
+	public var length(get, never):Float;
+
+	/** Playback progress from 0 to 1. */
+	public var progress(get, never):Float;
+
+	/** Playback speed. */
+	public var rate(get, set):Float;
+
+	/** Whether the video is playing. */
+	public var isPlaying(get, never):Bool;
+
+	@:noCompletion
+	private var videoGraphic:Null<FlxGraphic>;
+
+	@:noCompletion
+	private var pendingPlay:Bool = false;
 
 	/**
 	 * Creates a `FlxVideoSprite` at a specified position.
@@ -56,10 +78,117 @@ class FlxVideoSprite extends FlxSprite
 			final videoBitmapData:Null<BitmapData> = bitmap?.bitmapData;
 
 			if (videoBitmapData != null)
-				loadGraphic(FlxGraphic.fromBitmapData(videoBitmapData, false, null, false));
+			{
+				final previous:Null<FlxGraphic> = videoGraphic;
+				videoGraphic = FlxGraphic.fromBitmapData(videoBitmapData, false, null, false);
+				videoGraphic.persist = true;
+				loadGraphic(videoGraphic);
+				if (previous != null && previous != videoGraphic)
+				{
+					previous.persist = false;
+					previous.destroy();
+				}
+				applyFit();
+			}
+		});
+		bitmap.onEndReached.add(function():Void
+		{
+			if (destroyOnEnd)
+				FlxG.signals.postUpdate.addOnce(destroy);
 		});
 		bitmap.visible = false;
 		FlxG.game.addChild(bitmap);
+		FlxG.signals.gameResized.add(onGameResized);
+	}
+
+	/**
+	 * Loads a video and starts it on the next frame, which is when hxvlc can safely begin playback.
+	 *
+	 * @param location The video to load.
+	 * @param options Extra libVLC options.
+	 * @return Whether the video loaded.
+	 */
+	public function loadAndPlay(location:hxvlc.openfl.Location, ?options:Array<String>):Bool
+	{
+		if (!load(location, options))
+			return false;
+
+		if (!pendingPlay)
+		{
+			pendingPlay = true;
+			FlxG.signals.postUpdate.addOnce(function():Void
+			{
+				pendingPlay = false;
+				if (bitmap != null)
+					bitmap.play();
+			});
+		}
+		return true;
+	}
+
+	/**
+	 * Jumps to a time in milliseconds.
+	 */
+	public function seek(milliseconds:Float):Void
+	{
+		time = milliseconds;
+	}
+
+	/**
+	 * Ends the video right away, firing `onEndReached` like a normal end.
+	 */
+	public function skip():Void
+	{
+		if (bitmap == null)
+			return;
+
+		bitmap.stop();
+		bitmap.onEndReached.dispatch();
+	}
+
+	/**
+	 * Scales the sprite to fit or cover a box, keeping the aspect ratio.
+	 */
+	public function fitVideo(width:Float, height:Float, cover:Bool = false):FlxVideoSprite
+	{
+		if (frameWidth <= 1 || frameHeight <= 1 || width <= 0 || height <= 0)
+			return this;
+
+		final ratioX:Float = width / frameWidth;
+		final ratioY:Float = height / frameHeight;
+		final ratio:Float = cover ? Math.max(ratioX, ratioY) : Math.min(ratioX, ratioY);
+		scale.set(ratio, ratio);
+		updateHitbox();
+		return this;
+	}
+
+	@:noCompletion
+	private function applyFit():Void
+	{
+		if (frameWidth <= 1 || frameHeight <= 1)
+			return;
+
+		switch (fitMode)
+		{
+			case NONE:
+				return;
+			case FIT:
+				fitVideo(FlxG.width, FlxG.height, false);
+			case COVER:
+				fitVideo(FlxG.width, FlxG.height, true);
+			case STRETCH:
+				setGraphicSize(FlxG.width, FlxG.height);
+				updateHitbox();
+		}
+
+		if (autoCenter)
+			screenCenter();
+	}
+
+	@:noCompletion
+	private function onGameResized(width:Int, height:Int):Void
+	{
+		applyFit();
 	}
 
 	@:inheritDoc(hxvlc.openfl.Video.load)
@@ -136,6 +265,8 @@ class FlxVideoSprite extends FlxSprite
 	@:dox(hide)
 	public override function destroy():Void
 	{
+		FlxG.signals.gameResized.remove(onGameResized);
+
 		super.destroy();
 
 		if (bitmap != null)
@@ -143,6 +274,13 @@ class FlxVideoSprite extends FlxSprite
 			FlxG.removeChild(bitmap);
 			bitmap.dispose();
 			bitmap = null;
+		}
+
+		if (videoGraphic != null)
+		{
+			videoGraphic.persist = false;
+			videoGraphic.destroy();
+			videoGraphic = null;
 		}
 	}
 
@@ -162,6 +300,75 @@ class FlxVideoSprite extends FlxSprite
 
 		if (bitmap != null)
 			bitmap.resume();
+	}
+
+	@:noCompletion
+	private function set_fitMode(value:FlxVideoFitMode):FlxVideoFitMode
+	{
+		fitMode = value;
+		applyFit();
+		return value;
+	}
+
+	@:noCompletion
+	private function get_volume():Float
+	{
+		return bitmap != null ? bitmap.volumeAdjust : 0;
+	}
+
+	@:noCompletion
+	private function set_volume(value:Float):Float
+	{
+		if (bitmap != null)
+			bitmap.volumeAdjust = value;
+		return value;
+	}
+
+	@:noCompletion
+	private function get_time():Float
+	{
+		return bitmap != null ? haxe.Int64.toInt(bitmap.time) : 0;
+	}
+
+	@:noCompletion
+	private function set_time(value:Float):Float
+	{
+		if (bitmap != null)
+			bitmap.time = haxe.Int64.fromFloat(value);
+		return value;
+	}
+
+	@:noCompletion
+	private function get_length():Float
+	{
+		return bitmap != null ? haxe.Int64.toInt(bitmap.length) : 0;
+	}
+
+	@:noCompletion
+	private function get_progress():Float
+	{
+		final total:Float = length;
+		return total > 0 ? Math.min(1, Math.max(0, time / total)) : 0;
+	}
+
+	@:noCompletion
+	private function get_rate():Float
+	{
+		return bitmap != null ? bitmap.rate : 1;
+	}
+
+	@:noCompletion
+	private function set_rate(value:Float):Float
+	{
+		if (bitmap != null)
+			bitmap.rate = value;
+		return value;
+	}
+
+	@:noCompletion
+	private function get_isPlaying():Bool
+	{
+		return bitmap != null && bitmap.isPlaying;
 	}
 
 	@:noCompletion
