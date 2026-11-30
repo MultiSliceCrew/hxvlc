@@ -86,6 +86,12 @@ class Video extends Bitmap
 	/** Indicates whether seeking is supported. */
 	public var isSeekable(get, never):Bool;
 
+	public var canPause(get, never):Bool;
+
+	public var progress(get, never):Float;
+
+	public var remaining(get, never):Float;
+
 	/** Total number of available video tracks. */
 	public var videoTrackCount(get, never):Int;
 
@@ -486,6 +492,52 @@ class Video extends Bitmap
 		mediaPlayer.resume();
 	}
 
+	public function seek(milliseconds:Float):Bool
+	{
+		if (!isSeekable)
+			return false;
+
+		final total:Float = Int64.toInt(length);
+		var target:Float = milliseconds < 0 ? 0 : milliseconds;
+
+		if (total > 0 && target > total)
+			target = total;
+
+		time = Int64.fromFloat(target);
+		return true;
+	}
+
+	public function seekBy(milliseconds:Float):Bool
+	{
+		return seek(Int64.toInt(time) + milliseconds);
+	}
+
+	public function restart():Bool
+	{
+		if (isSeekable)
+		{
+			time = 0;
+
+			if (!isPlaying)
+				return play();
+
+			return true;
+		}
+
+		stop();
+		return play();
+	}
+
+	public function addSubtitle(location:String, select:Bool = true):Bool
+	{
+		return addSlave(0, location, select);
+	}
+
+	public function addAudioTrack(location:String, select:Bool = true):Bool
+	{
+		return addSlave(1, location, select);
+	}
+
 	/** Toggles the pause state. */
 	public function togglePaused():Void
 	{
@@ -676,6 +728,36 @@ class Video extends Bitmap
 	private function get_isSeekable():Bool
 	{
 		return mediaPlayer.isSeekable;
+	}
+
+	@:noCompletion
+	private function get_canPause():Bool
+	{
+		return mediaPlayer.canPause;
+	}
+
+	@:noCompletion
+	private function get_progress():Float
+	{
+		final total:Float = Int64.toInt(length);
+
+		if (total <= 0)
+			return 0;
+
+		final current:Float = Int64.toInt(time) / total;
+		return current < 0 ? 0 : (current > 1 ? 1 : current);
+	}
+
+	@:noCompletion
+	private function get_remaining():Float
+	{
+		final total:Float = Int64.toInt(length);
+
+		if (total <= 0)
+			return -1;
+
+		final left:Float = total - Int64.toInt(time);
+		return left < 0 ? 0 : left;
 	}
 
 	@:noCompletion

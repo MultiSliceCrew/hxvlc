@@ -30,6 +30,8 @@ class MediaPlayer extends Finalizeable
 	/** Indicates whether seeking is supported. */
 	public var isSeekable(get, never):Bool;
 
+	public var canPause(get, never):Bool;
+
 	/** Total number of available video tracks. */
 	public var videoTrackCount(get, never):Int;
 
@@ -308,6 +310,12 @@ class MediaPlayer extends Finalizeable
 	private function get_isSeekable():Bool
 	{
 		return nativeMediaPlayer != null && LibVLC.media_player_is_seekable(nativeMediaPlayer) != 0;
+	}
+
+	@:noCompletion
+	private function get_canPause():Bool
+	{
+		return nativeMediaPlayer != null && LibVLC.media_player_can_pause(nativeMediaPlayer) != 0;
 	}
 
 	@:noCompletion
