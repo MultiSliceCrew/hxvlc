@@ -80,6 +80,12 @@ class FlxVideoSprite extends FlxSprite
 			if (videoBitmapData != null)
 			{
 				final previous:Null<FlxGraphic> = videoGraphic;
+				if (videoGraphic != null && videoGraphic.bitmap == videoBitmapData)
+				{
+					applyFit();
+					return;
+				}
+				scale.set(1, 1);
 				videoGraphic = FlxGraphic.fromBitmapData(videoBitmapData, false, null, false);
 				videoGraphic.persist = true;
 				loadGraphic(videoGraphic);
