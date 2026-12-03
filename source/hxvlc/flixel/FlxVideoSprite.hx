@@ -4,7 +4,11 @@ package hxvlc.flixel;
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.graphics.FlxGraphic;
+import flixel.tweens.FlxEase.EaseFunction;
+import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
+
+import lime.app.Event;
 
 import openfl.display.BitmapData;
 
@@ -53,6 +57,22 @@ class FlxVideoSprite extends FlxSprite
 	/** Whether the video is playing. */
 	public var isPlaying(get, never):Bool;
 
+	public var loop:Bool = false;
+
+	public var loops(default, null):Int = 0;
+
+	public var onLoop(default, null):Event<Int->Void> = new Event<Int->Void>();
+
+	public var muted(default, set):Bool = false;
+
+	public var remaining(get, never):Float;
+
+	@:noCompletion
+	private var mutedVolume:Float = 1;
+
+	@:noCompletion
+	private var volumeTween:Null<FlxTween>;
+
 	@:noCompletion
 	private var videoGraphic:Null<FlxGraphic>;
 
@@ -99,6 +119,11 @@ class FlxVideoSprite extends FlxSprite
 		});
 		bitmap.onEndReached.add(function():Void
 		{
+			if (loop)
+			{
+				FlxG.signals.postUpdate.addOnce(restartLoop);
+				return;
+			}
 			if (destroyOnEnd)
 				FlxG.signals.postUpdate.addOnce(destroy);
 		});
@@ -148,6 +173,8 @@ class FlxVideoSprite extends FlxSprite
 		if (bitmap == null)
 			return;
 
+		loop = false;
+
 		bitmap.stop();
 		bitmap.onEndReached.dispatch();
 	}
@@ -166,6 +193,97 @@ class FlxVideoSprite extends FlxSprite
 		scale.set(ratio, ratio);
 		updateHitbox();
 		return this;
+	}
+
+	public function fadeVolume(to:Float, duration:Float = 1, ?ease:EaseFunction, ?onComplete:Void->Void):Null<FlxTween>
+	{
+		cancelVolumeFade();
+
+		if (duration <= 0)
+		{
+			volume = to;
+			if (onComplete != null)
+				onComplete();
+			return null;
+		}
+
+		volumeTween = FlxTween.num(volume, to, duration, {
+			ease: ease,
+			onComplete: function(_):Void
+			{
+				volumeTween = null;
+				if (onComplete != null)
+					onComplete();
+			}
+		}, function(value:Float):Void
+		{
+			volume = value;
+		});
+		return volumeTween;
+	}
+
+	public function fadeIn(duration:Float = 1, to:Float = 1, ?ease:EaseFunction, ?onComplete:Void->Void):Null<FlxTween>
+	{
+		volume = 0;
+		return fadeVolume(to, duration, ease, onComplete);
+	}
+
+	public function fadeOut(duration:Float = 1, stopAfter:Bool = false, ?ease:EaseFunction, ?onComplete:Void->Void):Null<FlxTween>
+	{
+		return fadeVolume(0, duration, ease, function():Void
+		{
+			if (stopAfter)
+				stop();
+			if (onComplete != null)
+				onComplete();
+		});
+	}
+
+	public function cancelVolumeFade():Void
+	{
+		if (volumeTween != null)
+		{
+			volumeTween.cancel();
+			volumeTween = null;
+		}
+	}
+
+	public function snapshot():Null<BitmapData>
+	{
+		final source:Null<BitmapData> = bitmap?.bitmapData;
+		return source != null ? source.clone() : null;
+	}
+
+	public function timeString(showRemaining:Bool = false):String
+	{
+		return formatTime(showRemaining ? remaining : time);
+	}
+
+	public static function formatTime(milliseconds:Float):String
+	{
+		final total:Int = Std.int(Math.max(0, milliseconds) / 1000);
+		final hours:Int = Std.int(total / 3600);
+		final minutes:Int = Std.int((total % 3600) / 60);
+		final seconds:Int = total % 60;
+		final secondsText:String = seconds < 10 ? '0$seconds' : '$seconds';
+
+		if (hours > 0)
+			return '$hours:${minutes < 10 ? '0$minutes' : '$minutes'}:$secondsText';
+
+		return '$minutes:$secondsText';
+	}
+
+	@:noCompletion
+	private function restartLoop():Void
+	{
+		if (bitmap == null || !loop)
+			return;
+
+		if (bitmap.restart())
+		{
+			loops++;
+			onLoop.dispatch(loops);
+		}
 	}
 
 	@:noCompletion
@@ -272,6 +390,10 @@ class FlxVideoSprite extends FlxSprite
 	public override function destroy():Void
 	{
 		FlxG.signals.gameResized.remove(onGameResized);
+		FlxG.signals.postUpdate.remove(restartLoop);
+
+		cancelVolumeFade();
+		loop = false;
 
 		super.destroy();
 
@@ -319,15 +441,47 @@ class FlxVideoSprite extends FlxSprite
 	@:noCompletion
 	private function get_volume():Float
 	{
+		if (muted)
+			return mutedVolume;
 		return bitmap != null ? bitmap.volumeAdjust : 0;
 	}
 
 	@:noCompletion
 	private function set_volume(value:Float):Float
 	{
+		if (muted)
+			return mutedVolume = value;
 		if (bitmap != null)
 			bitmap.volumeAdjust = value;
 		return value;
+	}
+
+	@:noCompletion
+	private function set_muted(value:Bool):Bool
+	{
+		if (value == muted)
+			return value;
+
+		if (value)
+		{
+			mutedVolume = bitmap != null ? bitmap.volumeAdjust : 1;
+			muted = true;
+			if (bitmap != null)
+				bitmap.volumeAdjust = 0;
+		}
+		else
+		{
+			muted = false;
+			if (bitmap != null)
+				bitmap.volumeAdjust = mutedVolume;
+		}
+		return value;
+	}
+
+	@:noCompletion
+	private function get_remaining():Float
+	{
+		return Math.max(0, length - time);
 	}
 
 	@:noCompletion
