@@ -352,10 +352,18 @@ class FlxVideoSprite extends FlxSprite
 		return bitmap != null ? bitmap.addSlave(type, location, select) : false;
 	}
 
-	@:inheritDoc(hxvlc.openfl.Video.play)
-	public function play():Bool
+	/**
+	 * Starts playback. With a `location`, loads it first like hxCodec's `play(location, shouldLoop)` did.
+	 */
+	public function play(?location:hxvlc.openfl.Location, ?shouldLoop:Bool):Bool
 	{
-		return bitmap != null ? bitmap.play() : false;
+		if (bitmap == null)
+			return false;
+		if (shouldLoop != null)
+			loop = shouldLoop;
+		if (location != null && !load(location))
+			return false;
+		return bitmap.play();
 	}
 
 	@:inheritDoc(hxvlc.openfl.Video.stop)

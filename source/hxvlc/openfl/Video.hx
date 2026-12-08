@@ -177,6 +177,15 @@ class Video extends Bitmap
 	/** Event triggered when the video format setup is initialized. */
 	public var onVideoFormatSetup(default, null):Event<Void->Void> = new Event<Void->Void>();
 
+	/** The hxCodec name of `onVideoFormatSetup`, for code written for hxCodec. */
+	public var onTextureSetup(get, never):Event<Void->Void>;
+
+	@:noCompletion
+	function get_onTextureSetup():Event<Void->Void>
+	{
+		return onVideoFormatSetup;
+	}
+
 	/** Event triggered when the audio format setup is initialized. */
 	public var onAudioFormatSetup(default, null):Event<Void->Void> = new Event<Void->Void>();
 
