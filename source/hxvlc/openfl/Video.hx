@@ -17,6 +17,7 @@ import hxvlc.impl.output.AudioOutput;
 import hxvlc.impl.output.VideoOutput;
 import hxvlc.openfl.Location;
 import hxvlc.util.Handle;
+import hxvlc.util.VideoQuality;
 import hxvlc.util.MainLoop;
 
 import lime.app.Event;
@@ -244,6 +245,8 @@ class Video extends Bitmap
 	 * @param instance (Optional) The instance of LibVLC to be used for this Video object.
 	 * @param smoothing Whether or not the object is smoothed when scaled.
 	 */
+	public var quality(default, set):VideoQuality = VideoQuality.defaultQuality;
+
 	@:nullSafety(Off)
 	public function new(?instance:Instance, smoothing:Bool = true):Void
 	{
@@ -835,6 +838,14 @@ class Video extends Bitmap
 	private override function __enterFrame(_):Void {}
 
 	@:noCompletion
+	private function set_quality(value:VideoQuality):VideoQuality
+	{
+		quality = value;
+		smoothing = value.smoothing();
+		return value;
+	}
+
+	@:noCompletion
 	private function loadInternal(location:Location, ?options:Array<String>):Bool
 	{
 		var media:Null<Media> = null;
@@ -863,6 +874,9 @@ class Video extends Bitmap
 	{
 		if (media != null)
 		{
+			for (option in quality.options())
+				media.addOption(option);
+
 			if (options != null && options.length > 0)
 			{
 				for (option in options)

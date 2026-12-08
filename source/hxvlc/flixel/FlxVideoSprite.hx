@@ -8,6 +8,8 @@ import flixel.tweens.FlxEase.EaseFunction;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 
+import hxvlc.util.VideoQuality;
+
 import lime.app.Event;
 
 import openfl.display.BitmapData;
@@ -67,6 +69,8 @@ class FlxVideoSprite extends FlxSprite
 
 	public var remaining(get, never):Float;
 
+	public var quality(get, set):VideoQuality;
+
 	@:noCompletion
 	private var mutedVolume:Float = 1;
 
@@ -91,6 +95,9 @@ class FlxVideoSprite extends FlxSprite
 		super(x, y);
 
 		makeGraphic(1, 1, FlxColor.TRANSPARENT);
+
+		if (VideoQuality.defaultQuality.smoothing())
+			antialiasing = true;
 
 		bitmap = new FlxInternalVideo(instance, antialiasing);
 		bitmap.onVideoFormatSetup.add(function():Void
@@ -543,6 +550,21 @@ class FlxVideoSprite extends FlxSprite
 	private override function set_antialiasing(value:Bool):Bool
 	{
 		return antialiasing = (bitmap == null ? value : (bitmap.smoothing = value));
+	}
+
+	@:noCompletion
+	private function get_quality():VideoQuality
+	{
+		return bitmap != null ? bitmap.quality : VideoQuality.defaultQuality;
+	}
+
+	@:noCompletion
+	private function set_quality(value:VideoQuality):VideoQuality
+	{
+		if (bitmap != null)
+			bitmap.quality = value;
+		antialiasing = value.smoothing();
+		return value;
 	}
 }
 #end
