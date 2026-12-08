@@ -11,8 +11,8 @@
 		"haxeflixel"
 	],
 	"description": "A Haxe/OpenFL library for @:native video playback using libVLC.",
-	"version": "2.4.0",
-	"releasenote": "Optimization, Gen GC fixes and adjustments to the audio implementation.",
+	"version": "2.4.1",
+	"releasenote": "Merged upstream 2.3.5 with VideoQuality presets.",
 	"contributors": [
 		"MAJigsaw77"
 	],
