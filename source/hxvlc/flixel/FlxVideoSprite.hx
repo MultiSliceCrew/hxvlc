@@ -9,6 +9,7 @@ import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 
 import hxvlc.util.VideoQuality;
+import hxvlc.util.VideoSync;
 
 import lime.app.Event;
 
@@ -70,6 +71,11 @@ class FlxVideoSprite extends FlxSprite
 	public var remaining(get, never):Float;
 
 	public var quality(get, set):VideoQuality;
+
+	/**
+	 * Keeps this video in step with a clock, see `syncTo` and `syncToSound`.
+	 */
+	public var sync(default, null):VideoSync = new VideoSync();
 
 	@:noCompletion
 	private var mutedVolume:Float = 1;
@@ -167,6 +173,63 @@ class FlxVideoSprite extends FlxSprite
 	/**
 	 * Jumps to a time in milliseconds.
 	 */
+	/**
+	 * Keeps the video in step with `source`, a clock in milliseconds.
+	 *
+	 * @param source Returns the clock time in milliseconds.
+	 * @param offset Clock time where the video starts.
+	 * @param rateSource Returns how fast the clock runs, like a song's pitch.
+	 */
+	public function syncTo(source:Void->Float, offset:Float = 0, ?rateSource:Void->Float):FlxVideoSprite
+	{
+		sync.reset();
+		sync.source = source;
+		sync.offset = offset;
+		sync.rateSource = rateSource;
+		sync.enabled = true;
+		sync.snap(bitmap);
+		return this;
+	}
+
+	/**
+	 * Keeps the video in step with a sound, following its time and pitch.
+	 *
+	 * @param sound The sound to follow, `FlxG.sound.music` when `null`.
+	 * @param offset Sound time where the video starts.
+	 */
+	public function syncToSound(?sound:flixel.sound.FlxSound, offset:Float = 0):FlxVideoSprite
+	{
+		return syncTo(function():Float
+		{
+			final target:Null<flixel.sound.FlxSound> = sound ?? FlxG.sound.music;
+			return target != null && target.exists ? target.time : Math.NaN;
+		}, offset, function():Float
+		{
+			final target:Null<flixel.sound.FlxSound> = sound ?? FlxG.sound.music;
+			return target != null && target.exists ? target.pitch : 1;
+		});
+	}
+
+	/**
+	 * Stops following the clock and goes back to the normal rate.
+	 */
+	public function stopSync():Void
+	{
+		sync.source = null;
+		sync.rateSource = null;
+		if (bitmap != null)
+			bitmap.rate = sync.baseRate;
+		sync.reset();
+	}
+
+	public override function update(elapsed:Float):Void
+	{
+		super.update(elapsed);
+
+		if (sync.active && bitmap != null)
+			sync.update(bitmap, elapsed);
+	}
+
 	public function seek(milliseconds:Float):Void
 	{
 		time = milliseconds;
@@ -404,6 +467,9 @@ class FlxVideoSprite extends FlxSprite
 	@:dox(hide)
 	public override function destroy():Void
 	{
+		sync.source = null;
+		sync.rateSource = null;
+
 		FlxG.signals.gameResized.remove(onGameResized);
 		FlxG.signals.postUpdate.remove(restartLoop);
 
