@@ -222,12 +222,111 @@ class FlxVideoSprite extends FlxSprite
 		sync.reset();
 	}
 
+	/**
+	 * Pauses the video while the sprite is invisible or off screen, and plays it again when it shows up.
+	 * Saves decoding work for videos in the background of a scene.
+	 */
+	public var pauseWhenHidden:Bool = false;
+
+	/**
+	 * Start of the part repeated by `setLoopRange`, in milliseconds, or `-1` when no part repeats.
+	 */
+	public var loopStart(default, null):Float = -1;
+
+	/**
+	 * End of the part repeated by `setLoopRange`, in milliseconds.
+	 */
+	public var loopEnd(default, null):Float = -1;
+
+	@:noCompletion
+	private var hiddenPaused:Bool = false;
+
 	public override function update(elapsed:Float):Void
 	{
 		super.update(elapsed);
 
-		if (sync.active && bitmap != null)
+		if (bitmap == null)
+			return;
+
+		if (pauseWhenHidden)
+			checkHidden();
+
+		if (sync.active)
 			sync.update(bitmap, elapsed);
+
+		if (loopStart >= 0 && loopEnd > loopStart && bitmap.isPlaying && time >= loopEnd)
+		{
+			time = loopStart;
+			loops++;
+			onLoop.dispatch(loops);
+		}
+	}
+
+	/**
+	 * Repeats one part of the video, from `start` to `end` in milliseconds.
+	 */
+	public function setLoopRange(start:Float, end:Float):Void
+	{
+		if (end <= start)
+		{
+			clearLoopRange();
+			return;
+		}
+
+		loopStart = Math.max(0, start);
+		loopEnd = end;
+
+		if (time < loopStart || time >= loopEnd)
+			time = loopStart;
+	}
+
+	/**
+	 * Stops repeating a part of the video.
+	 */
+	public function clearLoopRange():Void
+	{
+		loopStart = -1;
+		loopEnd = -1;
+	}
+
+	/**
+	 * Moves the video forward or back, in milliseconds, staying inside the video.
+	 */
+	public function skipBy(milliseconds:Float):Void
+	{
+		final total:Float = length;
+		var target:Float = time + milliseconds;
+		if (target < 0)
+			target = 0;
+		if (total > 0 && target > total - 1)
+			target = total - 1;
+		time = target;
+	}
+
+	/**
+	 * Pauses and shows the next frame.
+	 */
+	public function stepFrame():Void
+	{
+		if (bitmap != null)
+			bitmap.stepFrame();
+	}
+
+	@:noCompletion
+	private function checkHidden():Void
+	{
+		final hidden:Bool = !visible || alpha <= 0 || !isOnScreen();
+
+		if (hidden && !hiddenPaused && bitmap.isPlaying)
+		{
+			hiddenPaused = true;
+			bitmap.pause();
+		}
+		else if (!hidden && hiddenPaused)
+		{
+			hiddenPaused = false;
+			bitmap.resume();
+		}
 	}
 
 	public function seek(milliseconds:Float):Void

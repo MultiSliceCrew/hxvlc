@@ -549,6 +549,208 @@ class Video extends Bitmap
 		return addSlave(1, location, select);
 	}
 
+	/**
+	 * Index of the current chapter, or `-1` when the media has no chapters.
+	 */
+	public var chapter(get, set):Int;
+
+	/**
+	 * Number of chapters in the media, or `-1` when unknown.
+	 */
+	public var chapterCount(get, never):Int;
+
+	/**
+	 * Delay of the subtitles in milliseconds. Positive values show them later.
+	 */
+	public var subtitleDelay(get, set):Float;
+
+	/**
+	 * Delay of the audio in milliseconds. Positive values play it later.
+	 */
+	public var audioDelay(get, set):Float;
+
+	/**
+	 * Whether subtitles are shown. Turning them on picks the first subtitle track when none is chosen.
+	 */
+	public var subtitlesEnabled(get, set):Bool;
+
+	/**
+	 * Bytes used by the video picture in memory, or `0` before the first frame.
+	 */
+	public var textureBytes(get, never):Float;
+
+	/**
+	 * Shows the next frame and stays paused there.
+	 */
+	public function stepFrame():Void
+	{
+		if (isPlaying)
+			pause();
+
+		mediaPlayer.nextFrame();
+	}
+
+	/**
+	 * Goes to the next chapter.
+	 */
+	public function nextChapter():Void
+	{
+		mediaPlayer.nextChapter();
+	}
+
+	/**
+	 * Goes to the previous chapter.
+	 */
+	public function previousChapter():Void
+	{
+		mediaPlayer.previousChapter();
+	}
+
+	/**
+	 * Picks the audio track whose name contains `language`, like `English`, `Português` or `pt`.
+	 *
+	 * @return Whether a matching track was found.
+	 */
+	public function selectAudioLanguage(language:String):Bool
+	{
+		final track:Int = findTrack(getAudioDescription(), language);
+		if (track == -2)
+			return false;
+
+		audioTrack = track;
+		return true;
+	}
+
+	/**
+	 * Picks the subtitle track whose name contains `language`, like `English`, `Português` or `pt`.
+	 *
+	 * @return Whether a matching track was found.
+	 */
+	public function selectSubtitleLanguage(language:String):Bool
+	{
+		final track:Int = findTrack(getSpuDescription(), language);
+		if (track == -2)
+			return false;
+
+		spuTrack = track;
+		return true;
+	}
+
+	/**
+	 * Names of the audio tracks, in order.
+	 */
+	public function audioTrackNames():Array<String>
+	{
+		return [for (track in getAudioDescription()) track.psz_name];
+	}
+
+	/**
+	 * Names of the subtitle tracks, in order.
+	 */
+	public function subtitleTrackNames():Array<String>
+	{
+		return [for (track in getSpuDescription()) track.psz_name];
+	}
+
+	@:noCompletion
+	private static function findTrack(tracks:Array<TrackDescription>, language:String):Int
+	{
+		if (tracks == null || language == null || language.length == 0)
+			return -2;
+
+		final wanted:String = language.toLowerCase();
+
+		for (track in tracks)
+		{
+			if (track.i_id < 0 || track.psz_name == null)
+				continue;
+
+			final name:String = track.psz_name.toLowerCase();
+			if (name.indexOf('[$wanted]') >= 0 || name.indexOf(wanted) >= 0)
+				return track.i_id;
+		}
+
+		return -2;
+	}
+
+	@:noCompletion
+	private function get_chapter():Int
+	{
+		return mediaPlayer.chapter;
+	}
+
+	@:noCompletion
+	private function set_chapter(value:Int):Int
+	{
+		return mediaPlayer.chapter = value;
+	}
+
+	@:noCompletion
+	private function get_chapterCount():Int
+	{
+		return mediaPlayer.chapterCount;
+	}
+
+	@:noCompletion
+	private function get_subtitleDelay():Float
+	{
+		return mediaPlayer.subtitleDelay;
+	}
+
+	@:noCompletion
+	private function set_subtitleDelay(value:Float):Float
+	{
+		return mediaPlayer.subtitleDelay = value;
+	}
+
+	@:noCompletion
+	private function get_audioDelay():Float
+	{
+		return mediaPlayer.audioDelay;
+	}
+
+	@:noCompletion
+	private function set_audioDelay(value:Float):Float
+	{
+		return mediaPlayer.audioDelay = value;
+	}
+
+	@:noCompletion
+	private function get_subtitlesEnabled():Bool
+	{
+		return spuTrack >= 0;
+	}
+
+	@:noCompletion
+	private function set_subtitlesEnabled(value:Bool):Bool
+	{
+		if (!value)
+		{
+			spuTrack = -1;
+			return false;
+		}
+
+		if (spuTrack >= 0)
+			return true;
+
+		for (track in getSpuDescription())
+		{
+			if (track.i_id >= 0)
+			{
+				spuTrack = track.i_id;
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	@:noCompletion
+	private function get_textureBytes():Float
+	{
+		return bitmapData != null ? bitmapData.width * bitmapData.height * 4.0 : 0;
+	}
+
 	/** Toggles the pause state. */
 	public function togglePaused():Void
 	{

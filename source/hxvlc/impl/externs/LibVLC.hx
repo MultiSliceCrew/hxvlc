@@ -633,4 +633,34 @@ extern class LibVLC
 
 	@:native('libvlc_audio_set_track')
 	static function audio_set_track(p_mi:RawPointer<LibVLC_Media_Player_T>, i_track:Int):Int;
+
+	@:native('libvlc_media_player_next_frame')
+	static function media_player_next_frame(p_mi:RawPointer<LibVLC_Media_Player_T>):Void;
+
+	@:native('libvlc_media_player_get_chapter')
+	static function media_player_get_chapter(p_mi:RawPointer<LibVLC_Media_Player_T>):Int;
+
+	@:native('libvlc_media_player_set_chapter')
+	static function media_player_set_chapter(p_mi:RawPointer<LibVLC_Media_Player_T>, i_chapter:Int):Void;
+
+	@:native('libvlc_media_player_get_chapter_count')
+	static function media_player_get_chapter_count(p_mi:RawPointer<LibVLC_Media_Player_T>):Int;
+
+	@:native('libvlc_media_player_next_chapter')
+	static function media_player_next_chapter(p_mi:RawPointer<LibVLC_Media_Player_T>):Void;
+
+	@:native('libvlc_media_player_previous_chapter')
+	static function media_player_previous_chapter(p_mi:RawPointer<LibVLC_Media_Player_T>):Void;
+
+	@:native('libvlc_video_get_spu_delay')
+	static function video_get_spu_delay(p_mi:RawPointer<LibVLC_Media_Player_T>):Int64;
+
+	@:native('libvlc_video_set_spu_delay')
+	static function video_set_spu_delay(p_mi:RawPointer<LibVLC_Media_Player_T>, i_delay:Int64):Int;
+
+	@:native('libvlc_audio_get_delay')
+	static function audio_get_delay(p_mi:RawPointer<LibVLC_Media_Player_T>):Int64;
+
+	@:native('libvlc_audio_set_delay')
+	static function audio_set_delay(p_mi:RawPointer<LibVLC_Media_Player_T>, i_delay:Int64):Int;
 }

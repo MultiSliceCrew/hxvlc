@@ -9,6 +9,25 @@ enum abstract VideoQuality(Int) from Int to Int
 
 	public static var defaultQuality:VideoQuality = #if mobile BALANCED #else HIGH #end;
 
+	/**
+	 * Picks a quality for the device: phones and tablets with little memory get `LOW`,
+	 * other phones and tablets get `BALANCED`, computers get `HIGH`.
+	 *
+	 * @param ramMB Memory of the device in megabytes, when known.
+	 */
+	public static function auto(?ramMB:Int):VideoQuality
+	{
+		#if mobile
+		if (ramMB != null && ramMB > 0 && ramMB < 3000)
+			return LOW;
+		return BALANCED;
+		#else
+		if (ramMB != null && ramMB > 0 && ramMB < 4000)
+			return BALANCED;
+		return HIGH;
+		#end
+	}
+
 	public static function fromString(value:String):VideoQuality
 	{
 		return switch (value == null ? '' : value.toLowerCase())

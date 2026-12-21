@@ -380,4 +380,110 @@ class MediaPlayer extends Finalizeable
 
 		return value;
 	}
+
+	/**
+	 * Index of the current chapter, or `-1` when the media has no chapters.
+	 */
+	public var chapter(get, set):Int;
+
+	/**
+	 * Number of chapters in the media, or `-1` when unknown.
+	 */
+	public var chapterCount(get, never):Int;
+
+	/**
+	 * Delay of the subtitles in milliseconds. Positive values show them later.
+	 */
+	public var subtitleDelay(get, set):Float;
+
+	/**
+	 * Delay of the audio in milliseconds. Positive values play it later.
+	 */
+	public var audioDelay(get, set):Float;
+
+	/**
+	 * Shows the next frame. The video should be paused.
+	 */
+	public function nextFrame():Void
+	{
+		if (nativeMediaPlayer != null)
+			LibVLC.media_player_next_frame(nativeMediaPlayer);
+	}
+
+	/**
+	 * Goes to the next chapter.
+	 */
+	public function nextChapter():Void
+	{
+		if (nativeMediaPlayer != null)
+			LibVLC.media_player_next_chapter(nativeMediaPlayer);
+	}
+
+	/**
+	 * Goes to the previous chapter.
+	 */
+	public function previousChapter():Void
+	{
+		if (nativeMediaPlayer != null)
+			LibVLC.media_player_previous_chapter(nativeMediaPlayer);
+	}
+
+	@:noCompletion
+	private function get_chapter():Int
+	{
+		return nativeMediaPlayer != null ? LibVLC.media_player_get_chapter(nativeMediaPlayer) : -1;
+	}
+
+	@:noCompletion
+	private function set_chapter(value:Int):Int
+	{
+		if (nativeMediaPlayer != null)
+			LibVLC.media_player_set_chapter(nativeMediaPlayer, value);
+
+		return value;
+	}
+
+	@:noCompletion
+	private function get_chapterCount():Int
+	{
+		return nativeMediaPlayer != null ? LibVLC.media_player_get_chapter_count(nativeMediaPlayer) : -1;
+	}
+
+	@:noCompletion
+	private function get_subtitleDelay():Float
+	{
+		if (nativeMediaPlayer == null)
+			return 0;
+
+		final delay:Int64 = LibVLC.video_get_spu_delay(nativeMediaPlayer);
+		return Int64.toInt(delay) / 1000;
+	}
+
+	@:noCompletion
+	private function set_subtitleDelay(value:Float):Float
+	{
+		if (nativeMediaPlayer != null)
+			LibVLC.video_set_spu_delay(nativeMediaPlayer, Int64.fromFloat(value * 1000));
+
+		return value;
+	}
+
+	@:noCompletion
+	private function get_audioDelay():Float
+	{
+		if (nativeMediaPlayer == null)
+			return 0;
+
+		final delay:Int64 = LibVLC.audio_get_delay(nativeMediaPlayer);
+		return Int64.toInt(delay) / 1000;
+	}
+
+	@:noCompletion
+	private function set_audioDelay(value:Float):Float
+	{
+		if (nativeMediaPlayer != null)
+			LibVLC.audio_set_delay(nativeMediaPlayer, Int64.fromFloat(value * 1000));
+
+		return value;
+	}
 }
