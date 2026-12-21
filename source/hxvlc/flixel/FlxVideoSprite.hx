@@ -315,17 +315,22 @@ class FlxVideoSprite extends FlxSprite
 	@:noCompletion
 	private function checkHidden():Void
 	{
+		final video:Null<FlxInternalVideo> = bitmap;
+
+		if (video == null)
+			return;
+
 		final hidden:Bool = !visible || alpha <= 0 || !isOnScreen();
 
-		if (hidden && !hiddenPaused && bitmap.isPlaying)
+		if (hidden && !hiddenPaused && video.isPlaying)
 		{
 			hiddenPaused = true;
-			bitmap.pause();
+			video.pause();
 		}
 		else if (!hidden && hiddenPaused)
 		{
 			hiddenPaused = false;
-			bitmap.resume();
+			video.resume();
 		}
 	}
 
