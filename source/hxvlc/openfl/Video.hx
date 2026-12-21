@@ -963,8 +963,6 @@ class Video extends Bitmap
 		bitmapData.__isValid = true;
 
 		onVideoFormatSetup.dispatch();
-
-		onFormatSetup.dispatch();
 	}
 
 	@:noCompletion
