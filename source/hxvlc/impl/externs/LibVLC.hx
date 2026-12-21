@@ -1,5 +1,6 @@
 package hxvlc.impl.externs;
 
+#if cpp
 import cpp.CastCharStar;
 import cpp.ConstCharStar;
 import cpp.Int64;
@@ -664,3 +665,4 @@ extern class LibVLC
 	@:native('libvlc_audio_set_delay')
 	static function audio_set_delay(p_mi:RawPointer<LibVLC_Media_Player_T>, i_delay:Int64):Int;
 }
+#end
