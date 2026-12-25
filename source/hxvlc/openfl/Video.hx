@@ -113,6 +113,12 @@ class Video extends Bitmap
 	/** Decoder quality and smoothing, applied to the next media that loads. */
 	public var quality(default, set):VideoQuality = VideoQuality.defaultQuality;
 
+	/** How much the picture is sharpened, from `0` to `1`. Changing `quality` sets it again. */
+	public var sharpness:Float = VideoQuality.defaultQuality.sharpness();
+
+	/** Whether the steps in dark and soft gradients are hidden. Changing `quality` sets it again. */
+	public var smoothGradients:Bool = VideoQuality.defaultQuality != VideoQuality.LOW;
+
 	/** Event triggered when the media is opening. */
 	public var onOpening(default, null):Event<Void->Void> = new Event<Void->Void>();
 
@@ -739,6 +745,8 @@ class Video extends Bitmap
 	{
 		quality = value;
 		smoothing = value.smoothing();
+		sharpness = value.sharpness();
+		smoothGradients = value != VideoQuality.LOW;
 		return value;
 	}
 

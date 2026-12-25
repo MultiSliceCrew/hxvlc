@@ -72,6 +72,11 @@ class LibVLCVideo
 	@:noCompletion
 	private var videoOutput:Null<VideoOutput>;
 
+	#if (lime_opengl || lime_opengles)
+	@:noCompletion
+	private var converter:Null<PlanarConverter>;
+	#end
+
 	@:noCompletion
 	private var audioOutput:Null<AudioOutput>;
 
@@ -321,6 +326,11 @@ class LibVLCVideo
 	{
 		mediaPlayer.destroy();
 
+		#if (lime_opengl || lime_opengles)
+		converter?.dispose();
+		converter = null;
+		#end
+
 		#if lime_openal
 		if (alSource != null)
 		{
@@ -564,18 +574,43 @@ class LibVLCVideo
 	{
 		if (videoOutput != null && videoOutput.framePending.exchange(false))
 		{
+			var converted:Bool = false;
+
 			videoOutput.mutex.acquire();
 
 			if (video.bitmapData != null && video.bitmapData.__texture != null && videoOutput.pixels != null)
 			{
-				final videoTexture:Texture = cast(video.bitmapData.__texture, Texture);
+				#if (lime_opengl || lime_opengles)
+				if (videoOutput.layout != null && videoOutput.layout.planar)
+				{
+					if (converter == null || converter.layout != videoOutput.layout)
+					{
+						converter?.dispose();
+						converter = new PlanarConverter(video.bitmapData.__texture.__context, videoOutput.layout);
+					}
 
-				videoTexture.uploadFromTypedArray(UInt8Array.fromBytes(Bytes.ofData(videoOutput.pixels)));
+					converter.upload(videoOutput.pixels);
+
+					converted = true;
+				}
+				else
+				#end
+				if (video.bitmapData.__texture is Texture)
+					cast(video.bitmapData.__texture, Texture).uploadFromTypedArray(UInt8Array.fromBytes(Bytes.ofData(videoOutput.pixels)));
 
 				video.invalidateRender();
 			}
 
 			videoOutput.mutex.release();
+
+			#if (lime_opengl || lime_opengles)
+			if (converted && converter != null)
+			{
+				converter.sharpness = video.sharpness;
+				converter.smoothGradients = video.smoothGradients;
+				converter.draw(video.bitmapData.__texture);
+			}
+			#end
 		}
 	}
 
@@ -644,7 +679,13 @@ class LibVLCVideo
 		// so rather than having a crash, it would be best to keep it using this,
 		// it isnt the end of the world tho since, even with async rendering, the performance woudnt change,
 		// we aint losing nothing ¯\(ツ)/¯
-		videoOutput = new VideoOutput(mediaPlayer, null, null, "RV32", 4);
+		var planar:Bool = false;
+
+		#if (lime_opengl || lime_opengles)
+		planar = PlanarConverter.isSupported(Lib.current.stage?.context3D);
+		#end
+
+		videoOutput = new VideoOutput(mediaPlayer, null, null, planar);
 		videoOutput.onFormatSetup = (width:Int, height:Int) -> MainLoop.runInMainThread(() -> videoOutput_onSetup(width, height));
 	}
 
@@ -654,7 +695,12 @@ class LibVLCVideo
 		if (videoOutput == null || Lib.current.stage?.context3D == null)
 			return;
 
-		if (video.bitmapData != null && (video.bitmapData.width == width && video.bitmapData.height == height))
+		final planar:Bool = videoOutput.layout != null && videoOutput.layout.planar;
+
+		if (video.bitmapData != null
+			&& video.bitmapData.width == width
+			&& video.bitmapData.height == height
+			&& planar == !(video.bitmapData.__texture is Texture))
 			return;
 
 		if (video.bitmapData != null)
@@ -664,7 +710,11 @@ class LibVLCVideo
 
 		video.bitmapData.rect.setTo(0, 0, width, height);
 
-		video.bitmapData.__texture = new Texture(Lib.current.stage.context3D, width, height);
+		if (planar)
+			video.bitmapData.__texture = Lib.current.stage.context3D.createRectangleTexture(width, height, BGRA, true);
+		else
+			video.bitmapData.__texture = new Texture(Lib.current.stage.context3D, width, height);
+
 		video.bitmapData.__textureContext = video.bitmapData.__texture.__textureContext;
 		video.bitmapData.__resize(width, height);
 		video.bitmapData.__isValid = true;

@@ -80,6 +80,17 @@ enum abstract VideoQuality(Int) from Int to Int
 		return this != LOW;
 	}
 
+	/** How much the picture is sharpened after decoding, from `0` to `1`. */
+	public function sharpness():Float
+	{
+		return switch (cast this : VideoQuality)
+		{
+			case HIGH: 0.2;
+			case ULTRA: 0.35;
+			default: 0;
+		}
+	}
+
 	public function toString():String
 	{
 		return switch (cast this : VideoQuality)

@@ -11,8 +11,8 @@
 		"haxeflixel"
 	],
 	"description": "A Haxe/OpenFL library for @:native video playback using libVLC.",
-	"version": "2.4.1",
-	"releasenote": "Merged upstream 2.4.0 (HTML5 backend) with the MultiSlice additions.",
+	"version": "2.5.0",
+	"releasenote": "Videos are turned into RGB by the graphics card with the right colors, smooth chroma, sharpening and gradient smoothing.",
 	"contributors": [
 		"MAJigsaw77"
 	],

@@ -43,11 +43,11 @@ class VideoOutput
 	@:noCompletion
 	private var outputHeight:Null<Int>;
 
-	@:noCompletion
-	private var chroma:Null<String>;
+	/** Where the pixels of the current video are. */
+	public var layout(default, null):Null<VideoLayout>;
 
 	@:noCompletion
-	private var bytesPerPixel:Int;
+	private var planar:Bool;
 
 	@:noCompletion
 	private var nativeMediaPlayer:RawPointer<LibVLC_Media_Player_T>;
@@ -66,10 +66,9 @@ class VideoOutput
 	 * @param mediaPlayer The media player to attach LibVLC video callbacks to.
 	 * @param width (Optional) Pixel width to force the LibVLC output to.
 	 * @param height (Optional) Pixel height to force the LibVLC output to.
-	 * @param chroma Pixel chroma string (e.g. "RV32").
-	 * @param bytesPerPixel Number of bytes per pixel for the chosen chroma.
+	 * @param planar Whether the frames can come with brightness and colors in separate planes. When `false` they are always RGB.
 	 */
-	public function new(mediaPlayer:MediaPlayer, ?outputWidth:Int, ?outputHeight:Int, chroma:String, bytesPerPixel:Int):Void
+	public function new(mediaPlayer:MediaPlayer, ?outputWidth:Int, ?outputHeight:Int, planar:Bool = false):Void
 	{
 		if (mediaPlayer.nativeMediaPlayer == null)
 			return;
@@ -77,8 +76,7 @@ class VideoOutput
 		this.mutex = new Mutex();
 		this.outputWidth = outputWidth;
 		this.outputHeight = outputHeight;
-		this.chroma = chroma;
-		this.bytesPerPixel = bytesPerPixel;
+		this.planar = planar;
 		this.nativeMediaPlayer = mediaPlayer.nativeMediaPlayer;
 		this.frameAllowed = new AtomicBool(true);
 		this.framePending = new AtomicBool(false);
@@ -117,8 +115,18 @@ private class VideoOutputCallbacks
 
 			videoOutput.mutex.acquire();
 
-			if (videoOutput.pixels != null)
-				p_pixels[0] = untyped NativeArray.getBase(videoOutput.pixels).getBase();
+			if (videoOutput.pixels != null && videoOutput.layout != null)
+			{
+				final base:RawPointer<cpp.UInt8> = untyped __cpp__('reinterpret_cast<unsigned char *>({0})', untyped NativeArray.getBase(videoOutput.pixels).getBase());
+
+				untyped __cpp__('{0}[0] = {1}', p_pixels, base);
+
+				if (videoOutput.layout.planar)
+				{
+					untyped __cpp__('{0}[1] = {1} + {2}', p_pixels, base, videoOutput.layout.blueOffset);
+					untyped __cpp__('{0}[2] = {1} + {2}', p_pixels, base, videoOutput.layout.redOffset);
+				}
+			}
 
 			untyped __cpp__('hx::SetTopOfStack((int *)0, true)');
 		}
@@ -186,7 +194,7 @@ private class VideoOutputCallbacks
 	{
 		final videoOutput:VideoOutput = untyped __cpp__('reinterpret_cast<VideoOutput_obj *>(*{0})', opaque);
 
-		if (videoOutput != null && videoOutput.onFormatSetup != null && videoOutput.chroma != null && videoOutput.bytesPerPixel > 0)
+		if (videoOutput != null && videoOutput.onFormatSetup != null)
 		{
 			untyped __cpp__('int stackBase');
 
@@ -196,7 +204,10 @@ private class VideoOutputCallbacks
 			untyped __cpp__('HX_CTX = HX_CTX_GET');
 			#end
 
-			Stdlib.nativeMemcpy(untyped chroma, untyped cpp.CastCharStar.fromString(videoOutput.chroma), videoOutput.chroma.length);
+			final source:String = untyped __cpp__('::String({0}, 4).dup()', chroma);
+			final wanted:String = VideoLayout.pick(source, videoOutput.planar);
+
+			Stdlib.nativeMemcpy(untyped chroma, untyped cpp.CastCharStar.fromString(wanted), 4);
 
 			videoOutput.mutex.acquire();
 
@@ -223,13 +234,23 @@ private class VideoOutputCallbacks
 			videoOutput.width = width[0];
 			videoOutput.height = height[0];
 
-			pitches[0] = videoOutput.width * videoOutput.bytesPerPixel;
-			lines[0] = videoOutput.height;
+			final layout:VideoLayout = new VideoLayout(wanted, videoOutput.width, videoOutput.height);
 
-			if (videoOutput.pixels == null)
-				videoOutput.pixels = new BytesData();
+			videoOutput.layout = layout;
 
-			NativeArray.setSize(videoOutput.pixels, videoOutput.width * videoOutput.height * videoOutput.bytesPerPixel);
+			pitches[0] = layout.pitch;
+			lines[0] = layout.lines;
+
+			if (layout.planar)
+			{
+				pitches[1] = pitches[2] = layout.colorPitch;
+				lines[1] = lines[2] = layout.colorLines;
+			}
+
+			videoOutput.framePending.store(false);
+			videoOutput.pixels = new BytesData();
+
+			NativeArray.setSize(videoOutput.pixels, layout.size);
 
 			videoOutput.onFormatSetup(videoOutput.width, videoOutput.height);
 

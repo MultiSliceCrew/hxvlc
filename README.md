@@ -111,6 +111,15 @@ pkg-config --cflags --libs libvlc
 
 - Visit the [API Documentation](https://majigsaw77.github.io/hxvlc) for detailed information on available functionalities.
 
+### Picture quality
+
+Videos are shown from the planes that the decoder makes (`I420`, `I422`, `I444`, `NV12`...) and turned into RGB by the graphics card, instead of asking LibVLC for RGB pixels. That keeps the colors right, uploads less than half of the bytes, and leaves the processor free.
+
+- HD videos use the BT.709 numbers and the older sizes BT.601, with the limited or full range of the file.
+- The colors, which are stored at half of the size, are smoothed instead of being repeated in blocks.
+- `video.sharpness` (`0` to `1`) brings back a bit of detail without drawing lines around the edges, and `video.smoothGradients` breaks the steps of dark or soft gradients. `VideoQuality` sets both: `HIGH` and `ULTRA` sharpen, and every quality but `LOW` smooths gradients.
+- Files that are already RGB, and renderers without shaders, still use RGB pixels from LibVLC. It is picked by itself for each video.
+
 ### Licensing
 
 **hxvlc** is made available under the **MIT License**. Check [LICENSE](./LICENSE) for more information.
